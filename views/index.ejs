@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>API Versioning Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --mono: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+      --text:  #111827; --text2: #6b7280; --text3: #9ca3af;
+      --border:#e5e7eb; --border2:#d1d5db;
+      --bg:    #ffffff; --bg2: #f9fafb; --bg3: #f3f4f6;
+      --blue:  #2563eb; --blue-l: #eff6ff;  --blue-b: #bfdbfe;
+      --green: #16a34a; --green-l: #f0fdf4; --green-b: #bbf7d0;
+      --red:   #dc2626; --red-l: #fef2f2;   --red-b: #fecaca;
+      --amber: #d97706; --amber-l: #fffbeb; --amber-b: #fde68a;
+      --purple:#7c3aed; --purple-l:#f5f3ff; --purple-b:#ddd6fe;
+      --radius:8px; --radius-lg:12px;
+      --shadow:0 1px 3px rgba(0,0,0,0.08);
+    }
+    body { font-family: var(--sans); background: var(--bg2); color: var(--text); font-size: 13px; line-height: 1.5; }
+
+    /* topbar */
+    .topbar { background: var(--bg); border-bottom: 1px solid var(--border); height: 52px;
+              display: flex; align-items: center; justify-content: space-between;
+              padding: 0 1.5rem; position: sticky; top: 0; z-index: 100; }
+    .topbar-logo { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .logo-stack { display: flex; gap: 3px; }
+    .logo-v { width: 22px; height: 22px; border-radius: 4px; font-size: 10px; font-weight: 700;
+              display: flex; align-items: center; justify-content: center; }
+    .logo-v.v1 { background: var(--amber-l); color: var(--amber); border: 1px solid var(--amber-b); }
+    .logo-v.v2 { background: var(--green-l); color: var(--green); border: 1px solid var(--green-b); }
+    .topbar-links { display: flex; gap: 6px; }
+    .nav-link { font-size: 12px; color: var(--text2); text-decoration: none; padding: 4px 10px;
+                border: 1px solid var(--border); border-radius: var(--radius); }
+    .nav-link:hover { background: var(--bg2); }
+
+    /* wrap */
+    .wrap { max-width: 1200px; margin: 0 auto; padding: 1.5rem; }
+
+    /* version cards */
+    .version-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+    .version-card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .version-card.deprecated { border-color: var(--amber-b); }
+    .version-card.active     { border-color: var(--green-b); }
+    .vc-head { padding: 14px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .vc-title { display: flex; align-items: center; gap: 8px; }
+    .vc-label { font-size: 16px; font-weight: 700; font-family: var(--mono); }
+    .vc-body  { padding: 14px 16px; }
+    .vc-row   { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 8px; }
+    .vc-row-label { color: var(--text3); }
+    .vc-row-val   { color: var(--text); font-weight: 500; }
+    .vc-warning { background: var(--amber-l); border: 1px solid var(--amber-b); border-radius: var(--radius);
+                  padding: 8px 10px; font-size: 11px; color: var(--amber); margin-top: 10px; line-height: 1.5; }
+    .feature-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+    .feature-tag { font-size: 10px; background: var(--bg3); border: 1px solid var(--border);
+                   color: var(--text2); padding: 2px 7px; border-radius: 99px; }
+
+    /* badge */
+    .badge { display: inline-flex; padding: 2px 8px; border-radius: 4px; font-size: 10px; font-weight: 500; white-space: nowrap; }
+    .b-active     { background: var(--green-l);  color: var(--green); }
+    .b-deprecated { background: var(--amber-l);  color: var(--amber); }
+    .b-sunset     { background: var(--red-l);     color: var(--red);   }
+    .b-v1 { background: var(--amber-l); color: var(--amber); border: 1px solid var(--amber-b); }
+    .b-v2 { background: var(--green-l); color: var(--green); border: 1px solid var(--green-b); }
+    .b-get    { background: var(--blue-l);   color: var(--blue);   }
+    .b-post   { background: var(--green-l);  color: var(--green);  }
+    .b-delete { background: var(--red-l);    color: var(--red);    }
+    .b-breaking { background: var(--red-l);  color: var(--red);    }
+    .b-feature  { background: var(--blue-l); color: var(--blue);   }
+    .b-improve  { background: var(--purple-l);color: var(--purple); }
+
+    /* panel */
+    .panel { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 1rem; }
+    .panel-head { padding: 11px 14px; border-bottom: 1px solid var(--border);
+                  display: flex; align-items: center; justify-content: space-between; }
+    .panel-title { font-size: 12px; font-weight: 600; }
+    .panel-note  { font-size: 11px; color: var(--text3); }
+
+    /* explorer */
+    .explorer { display: grid; grid-template-columns: 200px 1fr 1fr; height: 420px; }
+    .ex-nav { border-right: 1px solid var(--border); overflow-y: auto; background: var(--bg2); padding: 6px 0; }
+    .ex-nav::-webkit-scrollbar { width: 3px; }
+    .ex-nav::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+    .ex-section { padding: 8px 10px 2px; font-size: 10px; font-weight: 600; text-transform: uppercase;
+                  letter-spacing: .08em; color: var(--text3); }
+    .ex-item { display: flex; align-items: center; gap: 6px; padding: 5px 10px; font-size: 11px; font-family: var(--mono);
+               color: var(--text2); cursor: pointer; border-left: 2px solid transparent; transition: all .1s; }
+    .ex-item:hover { background: var(--bg3); color: var(--text); }
+    .ex-item.active { background: var(--blue-l); color: var(--blue); border-left-color: var(--blue); font-weight: 500; }
+    .ex-item.v1-item.active { background: var(--amber-l); color: var(--amber); border-left-color: var(--amber); }
+    .ex-item.meta-item.active { background: var(--purple-l); color: var(--purple); border-left-color: var(--purple); }
+
+    .edit-col { display: flex; flex-direction: column; border-right: 1px solid var(--border); }
+    .col-bar { padding: 6px 10px; border-bottom: 1px solid var(--border); background: var(--bg2);
+               display: flex; align-items: center; justify-content: space-between; font-size: 10px;
+               font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: var(--text3); }
+    .url-bar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--border); background: var(--bg); }
+    .url-input { flex: 1; padding: 5px 8px; border: 1px solid var(--border2); border-radius: var(--radius);
+                 font-size: 11px; font-family: var(--mono); color: var(--text); background: var(--bg); outline: none; }
+    .url-input:focus { border-color: var(--blue); }
+    .run-btn { padding: 5px 14px; background: var(--blue); color: #fff; border: none;
+               border-radius: var(--radius); font-size: 11px; font-weight: 500; cursor: pointer;
+               font-family: var(--sans); white-space: nowrap; }
+    .run-btn:hover { background: #1d4ed8; }
+    .run-btn:disabled { opacity: .4; cursor: not-allowed; }
+    .headers-area { flex: 1; overflow-y: auto; padding: 0; }
+    .header-row { display: flex; align-items: center; justify-content: space-between;
+                  padding: 5px 10px; border-bottom: 1px solid var(--border); font-size: 11px; font-family: var(--mono); }
+    .header-key { color: var(--purple); }
+    .header-val { color: var(--green); font-size: 10px; word-break: break-all; text-align: right; max-width: 60%; }
+
+    .result-col { display: flex; flex-direction: column; }
+    .result-body { flex: 1; overflow-y: auto; padding: 10px; font-family: var(--mono); font-size: 11px;
+                   line-height: 1.6; color: var(--text2); background: var(--bg); white-space: pre-wrap; word-break: break-word; }
+    .result-body::-webkit-scrollbar { width: 3px; }
+    .result-body::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+    .json-key  { color: var(--purple); }
+    .json-str  { color: var(--green); }
+    .json-num  { color: var(--blue); }
+    .json-bool { color: var(--amber); }
+    .json-null { color: var(--text3); }
+    .result-empty { color: var(--text3); font-style: italic; }
+    .result-error { color: var(--red); }
+
+    /* changelog */
+    .changelog-list { padding: 0 14px 14px; }
+    .cl-item { display: flex; align-items: flex-start; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+    .cl-item:last-child { border-bottom: none; }
+    .cl-desc { color: var(--text); flex: 1; }
+
+    /* log table */
+    .log-table { width: 100%; border-collapse: collapse; }
+    .log-table th { font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em;
+                    color: var(--text3); padding: 6px 12px; border-bottom: 1px solid var(--border);
+                    background: var(--bg2); text-align: left; }
+    .log-table td { padding: 6px 12px; border-bottom: 1px solid var(--border); font-size: 11px;
+                    color: var(--text2); vertical-align: middle; }
+    .log-table tr:last-child td { border-bottom: none; }
+    .log-table tr:hover td { background: var(--bg2); }
+    .log-table td.mono { font-family: var(--mono); }
+    .dep-row td { background: #fffbeb !important; }
+
+    /* grid layouts */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+    .grid-3 { display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+
+    /* stat cards */
+    .stat-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 10px; margin-bottom: 1.5rem; }
+    .stat-card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px 14px; }
+    .stat-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 5px; }
+    .stat-val { font-size: 20px; font-weight: 600; }
+
+    /* migration guide */
+    .migration-step { display: flex; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--border); align-items: flex-start; }
+    .migration-step:last-child { border-bottom: none; }
+    .step-num { width: 22px; height: 22px; border-radius: 50%; background: var(--blue-l); color: var(--blue);
+                font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .step-body { flex: 1; }
+    .step-title { font-size: 12px; font-weight: 500; color: var(--text); margin-bottom: 4px; }
+    .step-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .step-code { font-family: var(--mono); font-size: 10px; padding: 4px 8px; border-radius: 4px; }
+    .step-code.before { background: var(--red-l);   color: var(--red);   }
+    .step-code.after  { background: var(--green-l); color: var(--green); }
+
+    /* toast */
+    #toast { position:fixed; bottom:1.25rem; right:1.25rem; padding:9px 16px; border-radius:var(--radius);
+             font-size:12px; display:none; z-index:999; border:1px solid; max-width:320px; box-shadow:var(--shadow); }
+    #toast.ok  { background:var(--green-l); color:var(--green); border-color:var(--green-b); }
+    #toast.err { background:var(--red-l);   color:var(--red);   border-color:var(--red-b);   }
+    #toast.warn{ background:var(--amber-l); color:var(--amber); border-color:var(--amber-b); }
+  </style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-logo">
+    <div class="logo-stack">
+      <div class="logo-v v1">v1</div>
+      <div class="logo-v v2">v2</div>
+    </div>
+    API Versioning
+  </div>
+  <div class="topbar-links">
+    <a class="nav-link" href="/api/versions" target="_blank">Versions JSON</a>
+    <a class="nav-link" href="/api/analytics" target="_blank">Analytics</a>
+    <a class="nav-link" href="/api/migration-guide" target="_blank">Migration Guide</a>
+    <a class="nav-link" href="/api/changelog" target="_blank">Changelog</a>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- Stat cards -->
+  <div class="stat-grid">
+    <div class="stat-card">
+      <div class="stat-label">Total Requests</div>
+      <div class="stat-val" id="s-total">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">v1 Hits</div>
+      <div class="stat-val" style="color:var(--amber)" id="s-v1">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">v2 Hits</div>
+      <div class="stat-val" style="color:var(--green)" id="s-v2">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Deprecation Hits</div>
+      <div class="stat-val" style="color:var(--red)" id="s-dep">—</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Days Until Sunset</div>
+      <div class="stat-val" style="color:var(--purple)" id="s-sunset">—</div>
+    </div>
+  </div>
+
+  <!-- Version cards -->
+  <div class="version-grid">
+
+    <div class="version-card deprecated">
+      <div class="vc-head">
+        <div class="vc-title">
+          <span class="vc-label" style="color:var(--amber)">v1</span>
+          <span class="badge b-deprecated">Deprecated</span>
+        </div>
+        <span style="font-size:11px;color:var(--text3)">1.0.0</span>
+      </div>
+      <div class="vc-body">
+        <div class="vc-row"><span class="vc-row-label">Released</span><span class="vc-row-val">2023-06-01</span></div>
+        <div class="vc-row"><span class="vc-row-label">Deprecated</span><span class="vc-row-val">2024-01-01</span></div>
+        <div class="vc-row"><span class="vc-row-label">Sunset date</span><span class="vc-row-val" style="color:var(--red)">2025-01-01</span></div>
+        <div class="vc-row"><span class="vc-row-label">Rate limit</span><span class="vc-row-val">30 req/min</span></div>
+        <div class="vc-row"><span class="vc-row-label">Migrate to</span><span class="vc-row-val" style="color:var(--green)">v2</span></div>
+        <div class="vc-warning">⚠ This version is deprecated and will be permanently removed on 2025-01-01. Set <code>Deprecation</code> and <code>Sunset</code> headers are returned on every request.</div>
+        <div class="feature-list">
+          <span class="feature-tag">Basic CRUD</span>
+          <span class="feature-tag">Flat user object</span>
+          <span class="feature-tag">No pagination</span>
+          <span class="feature-tag">/items endpoint</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="version-card active">
+      <div class="vc-head">
+        <div class="vc-title">
+          <span class="vc-label" style="color:var(--green)">v2</span>
+          <span class="badge b-active">Active</span>
+        </div>
+        <span style="font-size:11px;color:var(--text3)">2.0.0</span>
+      </div>
+      <div class="vc-body">
+        <div class="vc-row"><span class="vc-row-label">Released</span><span class="vc-row-val">2024-01-01</span></div>
+        <div class="vc-row"><span class="vc-row-label">Status</span><span class="vc-row-val" style="color:var(--green)">Current stable</span></div>
+        <div class="vc-row"><span class="vc-row-label">Sunset date</span><span class="vc-row-val">None planned</span></div>
+        <div class="vc-row"><span class="vc-row-label">Rate limit</span><span class="vc-row-val">120 req/min</span></div>
+        <div class="vc-row"><span class="vc-row-label">Base URL</span><span class="vc-row-val" style="font-family:var(--mono)">/api/v2/</span></div>
+        <div class="feature-list">
+          <span class="feature-tag">Response envelope</span>
+          <span class="feature-tag">Pagination</span>
+          <span class="feature-tag">ETag caching</span>
+          <span class="feature-tag">Field selection</span>
+          <span class="feature-tag">HATEOAS links</span>
+          <span class="feature-tag">Cross-search</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- API Explorer -->
+  <div class="panel" style="margin-bottom:1rem">
+    <div class="panel-head">
+      <span class="panel-title">API Explorer</span>
+      <span class="panel-note">Compare v1 vs v2 responses side by side</span>
+    </div>
+    <div class="explorer">
+      <!-- Nav -->
+      <div class="ex-nav">
+        <div class="ex-section" style="color:var(--amber)">v1 — Deprecated</div>
+        <div class="ex-item v1-item" onclick="loadRequest('v1-users')"><span class="badge b-get" style="font-size:9px">GET</span>/v1/users</div>
+        <div class="ex-item v1-item" onclick="loadRequest('v1-user')"><span class="badge b-get" style="font-size:9px">GET</span>/v1/users/u1</div>
+        <div class="ex-item v1-item" onclick="loadRequest('v1-items')"><span class="badge b-get" style="font-size:9px">GET</span>/v1/items</div>
+        <div class="ex-item v1-item" onclick="loadRequest('v1-ping')"><span class="badge b-get" style="font-size:9px">GET</span>/v1/ping</div>
+        <div class="ex-section" style="color:var(--green)">v2 — Active</div>
+        <div class="ex-item active" onclick="loadRequest('v2-users')"><span class="badge b-get" style="font-size:9px">GET</span>/v2/users</div>
+        <div class="ex-item" onclick="loadRequest('v2-user')"><span class="badge b-get" style="font-size:9px">GET</span>/v2/users/u1</div>
+        <div class="ex-item" onclick="loadRequest('v2-products')"><span class="badge b-get" style="font-size:9px">GET</span>/v2/products</div>
+        <div class="ex-item" onclick="loadRequest('v2-search')"><span class="badge b-get" style="font-size:9px">GET</span>/v2/search</div>
+        <div class="ex-item" onclick="loadRequest('v2-fields')"><span class="badge b-get" style="font-size:9px">GET</span>/v2/users?fields</div>
+        <div class="ex-section" style="color:var(--purple)">Meta</div>
+        <div class="ex-item meta-item" onclick="loadRequest('versions')"><span class="badge b-get" style="font-size:9px">GET</span>/api/versions</div>
+        <div class="ex-item meta-item" onclick="loadRequest('analytics')"><span class="badge b-get" style="font-size:9px">GET</span>/api/analytics</div>
+        <div class="ex-item meta-item" onclick="loadRequest('migration')"><span class="badge b-get" style="font-size:9px">GET</span>/migration-guide</div>
+        <div class="ex-item meta-item" onclick="loadRequest('changelog')"><span class="badge b-get" style="font-size:9px">GET</span>/changelog</div>
+      </div>
+
+      <!-- URL bar + headers -->
+      <div class="edit-col">
+        <div class="col-bar"><span>Request</span><span id="req-version-badge"></span></div>
+        <div class="url-bar">
+          <input class="url-input" id="url-input" value="/api/v2/users"/>
+          <button class="run-btn" id="run-btn" onclick="runRequest()">Send ▶</button>
+        </div>
+        <div class="col-bar">Response Headers</div>
+        <div class="headers-area" id="headers-area">
+          <div style="padding:10px;font-size:11px;color:var(--text3);font-style:italic">Send a request to see headers…</div>
+        </div>
+      </div>
+
+      <!-- Result -->
+      <div class="result-col">
+        <div class="col-bar">
+          <span>Response Body</span>
+          <span id="res-meta" style="font-size:10px;color:var(--text3)"></span>
+        </div>
+        <div class="result-body" id="result-body"><span class="result-empty">Select an endpoint from the left…</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+
+    <!-- Migration Guide -->
+    <div class="panel">
+      <div class="panel-head"><span class="panel-title">v1 → v2 Migration Guide</span></div>
+      <div id="migration-steps">
+        <div style="padding:12px;font-size:12px;color:var(--text3)">Loading…</div>
+      </div>
+    </div>
+
+    <!-- Changelog -->
+    <div class="panel">
+      <div class="panel-head"><span class="panel-title">Changelog — v2.0.0</span></div>
+      <div class="changelog-list" id="changelog-list">
+        <div style="font-size:12px;color:var(--text3)">Loading…</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Request log -->
+  <div class="panel">
+    <div class="panel-head">
+      <span class="panel-title">Request Log</span>
+      <span class="panel-note" id="log-note">Refreshes every 4s</span>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="log-table">
+        <thead><tr><th>ID</th><th>Version</th><th>Method</th><th>Path</th><th>Status</th><th>Ms</th><th>Deprecated</th><th>Time</th></tr></thead>
+        <tbody id="log-tbody"><tr><td colspan="8" style="text-align:center;padding:1.5rem;color:var(--text3)">No requests yet. Try the explorer above.</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+<div id="toast"></div>
+
+<script>
+// ── Request presets ───────────────────────────────────────
+const PRESETS = {
+  'v1-users':    '/api/v1/users',
+  'v1-user':     '/api/v1/users/u1',
+  'v1-items':    '/api/v1/items',
+  'v1-ping':     '/api/v1/ping',
+  'v2-users':    '/api/v2/users?page=1&limit=3',
+  'v2-user':     '/api/v2/users/u1',
+  'v2-products': '/api/v2/products?page=1&limit=3',
+  'v2-search':   '/api/v2/search?q=node',
+  'v2-fields':   '/api/v2/users?fields=id,name,email&page=1&limit=3',
+  'versions':    '/api/versions',
+  'analytics':   '/api/analytics',
+  'migration':   '/api/migration-guide',
+  'changelog':   '/api/changelog',
+};
+
+function loadRequest(key) {
+  const url = PRESETS[key];
+  if (!url) return;
+  document.getElementById('url-input').value = url;
+  document.querySelectorAll('.ex-item').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.ex-item').forEach(el => {
+    if (el.onclick?.toString().includes(key)) el.classList.add('active');
+  });
+  runRequest();
+}
+
+async function runRequest() {
+  const url = document.getElementById('url-input').value.trim();
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true; btn.textContent = '…';
+  const start = Date.now();
+  try {
+    const res  = await fetch(url);
+    const ms   = Date.now() - start;
+    const text = await res.text();
+    let data;
+    try { data = JSON.parse(text); } catch { data = text; }
+
+    // Show version badge
+    const ver = res.headers.get('x-api-version');
+    const vb  = document.getElementById('req-version-badge');
+    vb.innerHTML = ver ? `<span class="badge b-${ver}" style="font-size:10px">${ver}</span>` : '';
+
+    // Show status
+    document.getElementById('res-meta').textContent = `${res.status} · ${ms}ms`;
+
+    // Show headers
+    const headerKeys = ['x-api-version','x-api-status','deprecation','sunset','warning','x-api-migrate-to',
+      'x-days-until-sunset','x-ratelimit-limit','x-ratelimit-remaining','etag','cache-control','x-api-docs'];
+    const headerHtml = headerKeys.map(k => {
+      const v = res.headers.get(k);
+      if (!v) return '';
+      return `<div class="header-row"><span class="header-key">${k}</span><span class="header-val">${v}</span></div>`;
+    }).filter(Boolean).join('');
+    document.getElementById('headers-area').innerHTML = headerHtml || '<div style="padding:10px;font-size:11px;color:var(--text3)">No custom headers</div>';
+
+    // Highlight response
+    document.getElementById('result-body').innerHTML = syntaxHighlight(JSON.stringify(data, null, 2));
+
+    // Warn if v1
+    if (ver === 'v1') toast('v1 is deprecated — check the Deprecation & Sunset headers →', 'warn');
+    refreshLog();
+  } catch(e) {
+    document.getElementById('result-body').innerHTML = '<span class="result-error">Error: ' + e.message + '</span>';
+  } finally {
+    btn.disabled = false; btn.textContent = 'Send ▶';
+  }
+}
+
+function syntaxHighlight(json) {
+  return json.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, m => {
+      let c = 'json-num';
+      if (/^"/.test(m)) c = /:$/.test(m) ? 'json-key' : 'json-str';
+      else if (/true|false/.test(m)) c = 'json-bool';
+      else if (/null/.test(m)) c = 'json-null';
+      return `<span class="${c}">${m}</span>`;
+    });
+}
+
+// ── Load analytics stats ──────────────────────────────────
+async function loadStats() {
+  try {
+    const d = await fetch('/api/analytics').then(r => r.json());
+    document.getElementById('s-total').textContent = d.totalRequests;
+    document.getElementById('s-v1').textContent    = d.versionHits.v1 || 0;
+    document.getElementById('s-v2').textContent    = d.versionHits.v2 || 0;
+    document.getElementById('s-dep').textContent   = d.deprecationHits || 0;
+    const days = Math.ceil((new Date('2025-01-01') - Date.now()) / 86400000);
+    document.getElementById('s-sunset').textContent = days > 0 ? days + 'd' : 'Overdue';
+  } catch {}
+}
+
+// ── Load migration guide ──────────────────────────────────
+async function loadMigration() {
+  try {
+    const d = await fetch('/api/migration-guide').then(r => r.json());
+    document.getElementById('migration-steps').innerHTML = d.steps.map(s => `
+      <div class="migration-step">
+        <div class="step-num">${s.step}</div>
+        <div class="step-body">
+          <div class="step-title">${s.title}</div>
+          <div class="step-compare">
+            <div class="step-code before">— ${s.before}</div>
+            <div class="step-code after">+ ${s.after}</div>
+          </div>
+        </div>
+      </div>`).join('');
+  } catch {}
+}
+
+// ── Load changelog ────────────────────────────────────────
+async function loadChangelog() {
+  try {
+    const d = await fetch('/api/changelog').then(r => r.json());
+    const v2 = d.versions.find(v => v.label === 'v2');
+    if (!v2) return;
+    const typeClass = { breaking:'b-breaking', feature:'b-feature', improvement:'b-improve' };
+    document.getElementById('changelog-list').innerHTML = v2.changes.map(c => `
+      <div class="cl-item">
+        <span class="badge ${typeClass[c.type]||'b-feature'}">${c.type}</span>
+        <span class="cl-desc">${c.description}</span>
+      </div>`).join('');
+  } catch {}
+}
+
+// ── Refresh request log ───────────────────────────────────
+async function refreshLog() {
+  try {
+    const d = await fetch('/api/logs?limit=30').then(r => r.json());
+    document.getElementById('log-note').textContent = `${d.count} total · refreshes every 4s`;
+    const tbody = document.getElementById('log-tbody');
+    if (!d.logs.length) { tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:1.5rem;color:var(--text3)">No requests yet.</td></tr>'; return; }
+    tbody.innerHTML = d.logs.map(l => `
+      <tr class="${l.deprecated?'dep-row':''}">
+        <td class="mono" style="color:var(--text3)">${l.id}</td>
+        <td><span class="badge b-${l.version}">${l.version}</span></td>
+        <td><span class="badge b-get">${l.method}</span></td>
+        <td class="mono">${l.path}</td>
+        <td><span class="badge ${l.status>=400?'b-breaking':'b-feature'}">${l.status}</span></td>
+        <td style="color:var(--text3)">${l.ms}ms</td>
+        <td>${l.deprecated ? '<span class="badge b-deprecated">yes</span>' : '—'}</td>
+        <td style="color:var(--text3);font-size:10px">${new Date(l.ts).toLocaleTimeString()}</td>
+      </tr>`).join('');
+    loadStats();
+  } catch {}
+}
+
+function toast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = type; t.style.display = 'block';
+  clearTimeout(t._t); t._t = setTimeout(() => t.style.display='none', 4000);
+}
+
+// ── Keyboard Enter on URL input ───────────────────────────
+document.getElementById('url-input').addEventListener('keydown', e => { if(e.key==='Enter') runRequest(); });
+
+// ── Init ──────────────────────────────────────────────────
+loadStats(); loadMigration(); loadChangelog(); refreshLog();
+setInterval(refreshLog, 4000);
+setInterval(loadStats,  8000);
+// Auto-load v2 users on open
+loadRequest('v2-users');
+</script>
+</body>
+</html>

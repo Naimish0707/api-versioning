@@ -1,0 +1,19 @@
+{
+  "name": "api-versioning",
+  "version": "1.0.0",
+  "description": "Production API versioning system — v1/v2 with deprecation, migration, changelogs & analytics",
+  "main": "src/app.js",
+  "scripts": {
+    "start": "node src/app.js",
+    "dev": "node --watch src/app.js"
+  },
+  "dependencies": {
+    "express": "^4.18.0",
+    "ejs": "^3.1.10",
+    "dotenv": "^16.0.0",
+    "morgan": "^1.10.0",
+    "uuid": "^9.0.0",
+    "cors": "^2.8.5",
+    "helmet": "^7.0.0"
+  }
+}
